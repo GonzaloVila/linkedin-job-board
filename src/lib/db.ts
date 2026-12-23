@@ -54,4 +54,7 @@ export type Job = {
   analyzed_at: Date | null;
   // Filled by linkedin-bot's enrichment pass
   description: string | null;
+  // Absent until the database is migrated
+  branch?: 'IT' | 'GENERAL' | null;
+  category?: string | null;
 };

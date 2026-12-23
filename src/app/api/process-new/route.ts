@@ -22,7 +22,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  // Waits for the description (up to 6 h). Argentina first, then newest.
+  // Waits for the description (up to 6 h). Newest first, alternating Argentina
+  // and the rest, so neither queue can take every slot.
   // Jobs whose answer couldn't be processed carry an 'analysis:' error and are
   // skipped, so one bad posting never blocks the queue.
   const pending = await sql<
@@ -39,9 +40,17 @@ export async function POST(request: Request) {
     FROM jobs_seen
     WHERE analyzed_at IS NULL
       AND status IN ('new', 'interested')
-      AND COALESCE(submission_error, '') NOT LIKE 'analysis:%'
+      AND (
+        COALESCE(submission_error, '') NOT LIKE 'analysis:%'
+        OR submission_error ~ '^analysis: (401|403|404) '
+      )
       AND (enrichment_status <> 'pending' OR notified_at < NOW() - INTERVAL '6 hours')
-    ORDER BY COALESCE(location ILIKE '%argentina%', FALSE) DESC, notified_at DESC
+    ORDER BY
+      ROW_NUMBER() OVER (
+        PARTITION BY COALESCE(location ILIKE '%argentina%', FALSE)
+        ORDER BY notified_at DESC
+      ),
+      COALESCE(location ILIKE '%argentina%', FALSE) DESC
     LIMIT ${BATCH_SIZE}
   `;
 
@@ -56,12 +65,14 @@ export async function POST(request: Request) {
     } catch (err) {
       console.error('[process-new] analysis failed', job.external_id, err);
       const status = (err as { status?: number }).status;
-      // Rate limits, timeouts and server errors are retried on the next call.
+      // Rate limits affect every job: stop and try again on the next call.
       if (status === 429) {
         result.rateLimited = true;
         break;
       }
       result.failed++;
+      // A rejected key or a retired model is our problem, not the posting's.
+      if (status === 401 || status === 403 || status === 404) break;
       const transient = status !== undefined ? status >= 500 : (err as Error).name?.includes('Connection');
       if (!transient) {
         const message = `analysis: ${err instanceof Error ? err.message : String(err)}`;

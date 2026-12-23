@@ -21,11 +21,13 @@ export function FilterTabs({
   counts,
   query,
   lang,
+  branch,
 }: {
   active: string;
   counts: Counts;
   query: string;
   lang: string;
+  branch: string | null;
 }) {
   return (
     <nav className="flex flex-wrap gap-1 items-center">
@@ -36,6 +38,7 @@ export function FilterTabs({
         params.set('status', tab.id);
         if (query) params.set('q', query);
         if (lang) params.set('lang', lang);
+        if (branch) params.set('branch', branch);
 
         return (
           <Link

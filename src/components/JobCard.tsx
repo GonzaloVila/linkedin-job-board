@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { updateJobStatus } from '@/app/actions';
+import { setJobBranch, updateJobStatus } from '@/app/actions';
 import { analyzeJob } from '@/app/actions/ai';
 import type { Job, JobStatus, JobAnalysis } from '@/lib/db';
 import { JobAnalysisPanel } from './JobAnalysisPanel';
@@ -85,6 +85,12 @@ export function JobCard({ job }: { job: Job }) {
     } finally {
       setAnalyzing(false);
     }
+  };
+
+  const moveTo = (branch: 'IT' | 'GENERAL') => {
+    startStatusTransition(async () => {
+      await setJobBranch(job.external_id, branch);
+    });
   };
 
   return (
@@ -227,6 +233,20 @@ export function JobCard({ job }: { job: Job }) {
           >
             ✉ generar carta
           </button>
+
+          {job.branch !== undefined &&
+            (['IT', 'GENERAL'] as const)
+              .filter((b) => b !== job.branch)
+              .map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  onClick={() => moveTo(b)}
+                  className="px-2.5 py-1 rounded-sm text-xs font-mono text-[color:var(--color-ink-dim)] hover:text-[color:var(--color-ink)] transition-colors"
+                >
+                  → mover a {b}
+                </button>
+              ))}
 
           {analyzeError && (
             <span className="font-mono text-[11px]" style={{ color: '#E07070' }}>

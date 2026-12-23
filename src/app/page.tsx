@@ -5,6 +5,8 @@ import { JobCard } from '@/components/JobCard';
 import { FilterTabs } from '@/components/FilterTabs';
 import { SearchInput } from '@/components/SearchInput';
 import { LanguageGroupSelect } from '@/components/CountrySelect';
+import { BranchTabs } from '@/components/BranchTabs';
+import { branchWhere, getBranchCounts, parseBranch } from '@/lib/branches';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -18,6 +20,7 @@ type SearchParams = Promise<{
   q?: string;
   lang?: string;
   page?: string;
+  branch?: string;
 }>;
 
 const VALID_STATUS = new Set([
@@ -29,13 +32,17 @@ export default async function Page({
 }: {
   searchParams: SearchParams;
 }) {
-  const { status = 'pending', q = '', lang = '', page: pageParam = '1' } =
+  const { status = 'pending', q = '', lang = '', page: pageParam = '1', branch = '' } =
     await searchParams;
   const activeStatus = VALID_STATUS.has(status) ? status : 'pending';
   const query = q.trim();
   const activeLang = (['ar', 'es', 'en'] as string[]).includes(lang) ? lang : '';
   const page = Math.max(1, parseInt(pageParam, 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
+
+  const branchCounts = await getBranchCounts();
+  const activeBranch = branchCounts ? parseBranch(branch) : null;
+  const inBranch = activeBranch ? branchWhere(activeBranch) : sql`TRUE`;
 
   // Dynamic WHERE fragments
   const statusWhere =
@@ -61,9 +68,9 @@ export default async function Page({
       SELECT external_id, title, company, location, url,
              posted_at, search_keyword, language_group, source, notified_at, status,
              analysis_json, match_score, match_reasoning, analyzed_at,
-             description
+             description ${activeBranch ? sql`, branch, category` : sql``}
       FROM jobs_seen
-      WHERE ${statusWhere} AND ${langWhere} AND ${textWhere}
+      WHERE ${statusWhere} AND ${langWhere} AND ${textWhere} AND ${inBranch}
       ORDER BY
         CASE WHEN title ~* '\y(junior|trainee|intern|pasante|pasantía|practicante|aprendiz|jr\.?|ssr)\y'
              THEN 0 ELSE 1 END,
@@ -78,7 +85,7 @@ export default async function Page({
         COUNT(*) FILTER (WHERE status = 'dismissed')            AS dismissed,
         COUNT(*)                                                AS all
       FROM jobs_seen
-      WHERE ${langWhere}
+      WHERE ${langWhere} AND ${inBranch}
     `,
   ])) as unknown as [Job[], Record<string, string>[]];
 
@@ -97,6 +104,7 @@ export default async function Page({
   if (activeStatus !== 'pending') baseParams.set('status', activeStatus);
   if (query) baseParams.set('q', query);
   if (activeLang) baseParams.set('lang', activeLang);
+  if (activeBranch) baseParams.set('branch', activeBranch);
 
   return (
     <main className="min-h-screen">
@@ -131,6 +139,10 @@ export default async function Page({
           <div className="hairline mt-8" />
         </header>
 
+        {activeBranch && branchCounts && (
+          <BranchTabs active={activeBranch} counts={branchCounts} />
+        )}
+
         {/* Filter row */}
         <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between mb-8">
           <Suspense fallback={null}>
@@ -139,6 +151,7 @@ export default async function Page({
               counts={counts}
               query={query}
               lang={activeLang}
+              branch={activeBranch}
             />
           </Suspense>
           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
