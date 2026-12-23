@@ -19,6 +19,10 @@ const client = new OpenAI({
 // the full CV in the prompt.
 const MODEL = process.env.LLM_MODEL_PRIMARY ?? 'qwen/qwen3.8-27b';
 
+// Reasoning tokens count against the small max_tokens of each call and can cut
+// the tool call in half, which Groq reports as 400 "Failed to call a function".
+const REASONING_EFFORT = 'none';
+
 // ─── Analysis ────────────────────────────────────────────────────────────────
 
 const analysisTool: OpenAI.ChatCompletionTool = {
@@ -103,6 +107,7 @@ export async function runAnalysis(job: JobInput): Promise<JobAnalysis> {
   // usage — keep this in mind before raising any limit in this file.
   const response = await client.chat.completions.create({
     model: MODEL,
+    reasoning_effort: REASONING_EFFORT,
     max_tokens: 280,
     messages: [
       {
@@ -163,6 +168,7 @@ export async function runMatch(
 ): Promise<{ score: number; reasoning: string }> {
   const response = await client.chat.completions.create({
     model: MODEL,
+    reasoning_effort: REASONING_EFFORT,
     max_tokens: 100,
     messages: [
       {
@@ -219,6 +225,7 @@ export async function runCoverLetter(
 
   const response = await client.chat.completions.create({
     model: MODEL,
+    reasoning_effort: REASONING_EFFORT,
     max_tokens: 700,
     messages: [
       {
@@ -299,6 +306,7 @@ export async function runScreeningAnswers(
 ): Promise<{ question: string; answer: string }[]> {
   const response = await client.chat.completions.create({
     model: MODEL,
+    reasoning_effort: REASONING_EFFORT,
     max_tokens: 400,
     messages: [
       {

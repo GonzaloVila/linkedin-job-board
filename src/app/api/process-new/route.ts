@@ -44,6 +44,9 @@ export async function POST(request: Request) {
       AND (
         COALESCE(submission_error, '') NOT LIKE 'analysis:%'
         OR submission_error ~ '^analysis: (401|403|404) '
+        -- Cut-off answers stored before reasoning was turned off: one more try.
+        -- A new failure ends with the model's answer, so it won't match again.
+        OR submission_error ~ '^analysis: 400 Failed to call a function.*for more details\\.$'
       )
       AND (enrichment_status <> 'pending' OR notified_at < NOW() - INTERVAL '6 hours')
     ORDER BY
@@ -75,7 +78,11 @@ export async function POST(request: Request) {
       if (status === 401 || status === 403 || status === 404) break;
       const transient = status !== undefined ? status >= 500 : (err as Error).name?.includes('Connection');
       if (!transient) {
-        const message = `analysis: ${err instanceof Error ? err.message : String(err)}`;
+        // Groq sends what the model wrote; its end shows whether it was cut off.
+        const generation = (err as { error?: { failed_generation?: string } }).error?.failed_generation;
+        const message =
+          `analysis: ${err instanceof Error ? err.message : String(err)}` +
+          ` | answer: ${generation?.slice(-200) ?? 'none'}`;
         await sql`UPDATE jobs_seen SET submission_error = ${message} WHERE external_id = ${job.external_id}`;
       }
     }
