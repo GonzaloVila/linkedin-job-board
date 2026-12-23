@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
-import { generateCoverLetter } from '@/app/actions/ai';
+import { generateCoverLetter, generateScreeningAnswers } from '@/app/actions/ai';
+import type { ScreeningAnswer } from '@/lib/db';
 
 type Tone = 'formal' | 'cercano';
 
@@ -15,6 +16,7 @@ export function CoverLetterModal({ jobId, jobTitle, onClose }: Props) {
   const [tone, setTone] = useState<Tone>('cercano');
   const [feedback, setFeedback] = useState('');
   const [letter, setLetter] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<ScreeningAnswer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -38,6 +40,17 @@ export function CoverLetterModal({ jobId, jobTitle, onClose }: Props) {
         setFeedback('');
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Error generando la carta.');
+      }
+    });
+  }
+
+  function handleAnswers() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        setAnswers(await generateScreeningAnswers(jobId));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Error generando las respuestas.');
       }
     });
   }
@@ -105,7 +118,7 @@ export function CoverLetterModal({ jobId, jobTitle, onClose }: Props) {
                 className="font-mono text-sm animate-pulse"
                 style={{ color: 'var(--color-ink-dim)' }}
               >
-                generando carta…
+                generando…
               </span>
             </div>
           )}
@@ -123,6 +136,20 @@ export function CoverLetterModal({ jobId, jobTitle, onClose }: Props) {
             >
               {letter}
             </pre>
+          )}
+
+          {!isPending && answers && (
+            <div
+              className="mt-4 pt-4 flex flex-col gap-3"
+              style={{ borderTop: '1px solid var(--color-border)' }}
+            >
+              {answers.map((qa) => (
+                <div key={qa.question} className="text-sm">
+                  <p style={{ color: 'var(--color-ink-dim)' }}>{qa.question}</p>
+                  <p style={{ color: 'var(--color-ink)' }}>{qa.answer}</p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
@@ -182,6 +209,15 @@ export function CoverLetterModal({ jobId, jobTitle, onClose }: Props) {
 
           {/* Action buttons */}
           <div className="flex items-center gap-2 justify-end">
+            <button
+              type="button"
+              onClick={handleAnswers}
+              disabled={isPending}
+              className="px-3 py-1.5 rounded-sm text-xs font-mono border transition-colors mr-auto"
+              style={{ border: '1px solid var(--color-border-bright)', color: 'var(--color-ink-muted)' }}
+            >
+              preguntas del formulario
+            </button>
             {letter && (
               <button
                 type="button"

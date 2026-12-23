@@ -8,6 +8,8 @@ import { LanguageGroupSelect } from '@/components/CountrySelect';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+// Server Actions on this page call the AI provider.
+export const maxDuration = 60;
 
 const PAGE_SIZE = 20;
 
@@ -59,9 +61,7 @@ export default async function Page({
       SELECT external_id, title, company, location, url,
              posted_at, search_keyword, language_group, source, notified_at, status,
              analysis_json, match_score, match_reasoning, analyzed_at,
-             description, apply_channel, apply_target,
-             apply_tier, application_status, draft_cover_letter, draft_answers_json,
-             telegram_chat_id, telegram_message_id, submission_error, submitted_at
+             description
       FROM jobs_seen
       WHERE ${statusWhere} AND ${langWhere} AND ${textWhere}
       ORDER BY
@@ -116,7 +116,10 @@ export default async function Page({
               </span>
             </h1>
             <div className="font-mono text-[11px] text-[color:var(--color-ink-dim)] tracking-wider tabular-nums">
-              {counts.all} JOBS · {counts.pending} PENDING · {counts.applied} APPLIED
+              {counts.all} JOBS · {counts.pending} PENDING · {counts.applied} APPLIED ·{' '}
+              <a href="/resume.pdf" download="CV.pdf" className="hover:text-[color:var(--color-amber)]">
+                DESCARGAR CV ↓
+              </a>
             </div>
           </div>
 
@@ -167,7 +170,7 @@ export default async function Page({
         {/* Footer */}
         <footer className="mt-16 pt-8 border-t border-[color:var(--color-border)] flex items-center justify-between text-[10px] font-mono tracking-widest text-[color:var(--color-ink-dim)] uppercase">
           <span>{PAGE_SIZE} por página</span>
-          <span>scraping every 1h · github actions</span>
+          <span>scraping every 4h · github actions</span>
         </footer>
       </div>
     </main>

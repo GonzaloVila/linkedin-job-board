@@ -2,97 +2,64 @@
 
 import { revalidatePath } from 'next/cache';
 import { sql } from '@/lib/db';
-import type { JobAnalysis } from '@/lib/db';
-import { runAnalysis, runMatch, runCoverLetter } from '@/lib/ai';
+import type { JobAnalysis, ScreeningAnswer } from '@/lib/db';
+import { runAnalysis, runCoverLetter, runScreeningAnswers } from '@/lib/ai';
+import { analyzeAndSave, type AnalysisResult } from '@/lib/analyze';
 import { getCV } from '@/lib/cv';
+import { requireSession } from '@/lib/requireSession';
 
-export async function analyzeJob(jobId: string): Promise<{
-  analysis: JobAnalysis;
-  match: { score: number; reasoning: string };
-}> {
+async function findJob(jobId: string) {
+  await requireSession();
   if (!jobId || typeof jobId !== 'string') throw new Error('jobId required');
 
-  // Return cached result if available
-  const [row] = await sql`
-    SELECT analysis_json, match_score, match_reasoning, analyzed_at
+  const [job] = await sql<
+    {
+      external_id: string;
+      title: string;
+      company: string;
+      location: string | null;
+      search_keyword: string | null;
+      description: string | null;
+      analysis_json: JobAnalysis | null;
+      match_score: number | null;
+      match_reasoning: string | null;
+      analyzed_at: Date | null;
+    }[]
+  >`
+    SELECT external_id, title, company, location, search_keyword, description,
+           analysis_json, match_score, match_reasoning, analyzed_at
     FROM jobs_seen WHERE external_id = ${jobId}
   `;
-  if (!row) throw new Error(`Job ${jobId} not found`);
+  if (!job) throw new Error(`Job ${jobId} not found`);
+  return job;
+}
 
-  if (row.analyzed_at && row.analysis_json) {
+export async function analyzeJob(jobId: string): Promise<AnalysisResult> {
+  const job = await findJob(jobId);
+
+  if (job.analyzed_at && job.analysis_json) {
     return {
-      analysis: row.analysis_json as JobAnalysis,
-      match: { score: row.match_score as number, reasoning: row.match_reasoning as string },
+      analysis: job.analysis_json,
+      match: { score: job.match_score!, reasoning: job.match_reasoning! },
     };
   }
 
-  // Fetch job fields needed for analysis
-  const [job] = await sql`
-    SELECT title, company, location, search_keyword FROM jobs_seen WHERE external_id = ${jobId}
-  `;
-
-  const cv = getCV();
-
-  let analysis: JobAnalysis;
-  let match: { score: number; reasoning: string };
-  try {
-    analysis = await runAnalysis({
-      title: job.title as string,
-      company: job.company as string,
-      location: job.location as string | null,
-      search_keyword: job.search_keyword as string | null,
-    });
-    match = await runMatch(analysis, cv);
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : JSON.stringify(e);
-    console.error('[analyzeJob] Cerebras error:', e);
-    throw new Error(`Error al llamar a la IA: ${msg}`);
-  }
-
-  await sql`
-    UPDATE jobs_seen SET
-      analysis_json   = ${JSON.stringify(analysis)}::jsonb,
-      match_score     = ${match.score},
-      match_reasoning = ${match.reasoning},
-      analyzed_at     = NOW()
-    WHERE external_id = ${jobId}
-  `;
-
+  const result = await analyzeAndSave(job, getCV());
   revalidatePath('/');
-
-  return { analysis, match };
+  return result;
 }
 
 export async function generateCoverLetter(
   jobId: string,
   opts?: { tone?: 'formal' | 'cercano'; feedback?: string },
 ): Promise<string> {
-  if (!jobId || typeof jobId !== 'string') throw new Error('jobId required');
+  const job = await findJob(jobId);
+  const analysis = job.analysis_json ?? (await runAnalysis(job));
+  return runCoverLetter(job, analysis, getCV(), opts);
+}
 
-  const [job] = await sql`
-    SELECT title, company, location, analysis_json FROM jobs_seen WHERE external_id = ${jobId}
-  `;
-  if (!job) throw new Error(`Job ${jobId} not found`);
-
-  const cv = getCV();
-
-  // Use cached analysis if available; otherwise run a quick analysis for the prompt
-  let analysis: JobAnalysis;
-  if (job.analysis_json) {
-    analysis = job.analysis_json as JobAnalysis;
-  } else {
-    analysis = await runAnalysis({
-      title: job.title as string,
-      company: job.company as string,
-      location: job.location as string | null,
-      search_keyword: null,
-    });
-  }
-
-  return runCoverLetter(
-    { title: job.title as string, company: job.company as string, location: job.location as string | null },
-    analysis,
-    cv,
-    opts,
-  );
+export async function generateScreeningAnswers(jobId: string): Promise<ScreeningAnswer[]> {
+  const job = await findJob(jobId);
+  const analysis = job.analysis_json ?? (await runAnalysis(job));
+  return runScreeningAnswers(job, analysis, getCV());
 }
