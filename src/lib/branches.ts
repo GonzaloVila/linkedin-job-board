@@ -18,9 +18,9 @@ export async function getBranchCounts(): Promise<BranchCounts | null> {
   const [row] = await sql<{ classified: string; it: string; general: string; none: string }[]>`
     SELECT
       COUNT(*) FILTER (WHERE branch IS NOT NULL) AS classified,
-      COUNT(*) FILTER (WHERE branch = 'IT' AND status IN ('new', 'interested')) AS it,
-      COUNT(*) FILTER (WHERE branch = 'GENERAL' AND status IN ('new', 'interested')) AS general,
-      COUNT(*) FILTER (WHERE branch IS NULL AND status IN ('new', 'interested')) AS none
+      COUNT(*) FILTER (WHERE branch = 'IT' AND status IN ('new', 'reviewed', 'interested')) AS it,
+      COUNT(*) FILTER (WHERE branch = 'GENERAL' AND status IN ('new', 'reviewed', 'interested')) AS general,
+      COUNT(*) FILTER (WHERE branch IS NULL AND status IN ('new', 'reviewed', 'interested')) AS none
     FROM jobs_seen
   `;
   if (!row || Number(row.classified) === 0) return null;

@@ -9,8 +9,11 @@ import { CoverLetterModal } from './CoverLetterModal';
 
 const STATUS_LABEL: Record<JobStatus, string> = {
   new: 'NUEVO',
-  interested: 'INTERESADO',
+  reviewed: 'REVISADO',
+  interested: 'FAVORITO',
   applied: 'APLICADO',
+  interview: 'ENTREVISTA',
+  rejected: 'RECHAZADO',
   dismissed: 'DESCARTADO',
 };
 
@@ -26,8 +29,11 @@ const SOURCE_LABEL: Record<string, string> = {
 
 const STATUS_COLOR: Record<JobStatus, string> = {
   new: 'text-[color:var(--color-new)]',
+  reviewed: 'text-[color:var(--color-ink-muted)]',
   interested: 'text-[color:var(--color-interested)]',
   applied: 'text-[color:var(--color-applied)]',
+  interview: 'text-[color:var(--color-amber)]',
+  rejected: 'text-[color:var(--color-dismissed)]',
   dismissed: 'text-[color:var(--color-dismissed)]',
 };
 
@@ -180,8 +186,16 @@ export function JobCard({ job }: { job: Job }) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <ActionButton label="Interesado" isActive={job.status === 'interested'} onClick={() => setStatus('interested')} />
-            <ActionButton label="Aplicado"   isActive={job.status === 'applied'}   onClick={() => setStatus('applied')} variant="amber" />
+            <ActionButton label="Revisado"   isActive={job.status === 'reviewed'}   onClick={() => setStatus('reviewed')} variant="dim" />
+            <ActionButton label="Favorito"   isActive={job.status === 'interested'} onClick={() => setStatus('interested')} />
+            <ActionButton label="Aplicado"   isActive={job.status === 'applied'}    onClick={() => setStatus('applied')} variant="amber" />
+            {/* Only an application can reach these. */}
+            {['applied', 'interview', 'rejected'].includes(job.status) && (
+              <>
+                <ActionButton label="Entrevista" isActive={job.status === 'interview'} onClick={() => setStatus('interview')} variant="amber" />
+                <ActionButton label="Rechazado"  isActive={job.status === 'rejected'}  onClick={() => setStatus('rejected')} variant="dim" />
+              </>
+            )}
             <ActionButton label="Descartar"  isActive={job.status === 'dismissed'} onClick={() => setStatus('dismissed')} variant="dim" />
             <a
               href={job.url}

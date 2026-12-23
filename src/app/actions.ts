@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { sql, type JobStatus } from '@/lib/db';
 import { requireSession } from '@/lib/requireSession';
 
-const ALLOWED: JobStatus[] = ['new', 'interested', 'applied', 'dismissed'];
+const ALLOWED: JobStatus[] = ['new', 'reviewed', 'interested', 'applied', 'interview', 'rejected', 'dismissed'];
 
 export async function updateJobStatus(externalId: string, status: JobStatus) {
   await requireSession();

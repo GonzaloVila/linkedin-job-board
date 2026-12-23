@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     SELECT external_id, title, company, location, search_keyword, description, branch
     FROM jobs_seen
     WHERE analyzed_at IS NULL
-      AND status IN ('new', 'interested')
+      AND status IN ('new', 'reviewed', 'interested')
       AND (
         COALESCE(submission_error, '') NOT LIKE 'analysis:%'
         OR submission_error ~ '^analysis: (401|403|404) '

@@ -2,43 +2,43 @@ import Link from 'next/link';
 
 type Counts = {
   pending: number;
+  new: number;
   interested: number;
   applied: number;
+  interview: number;
+  rejected: number;
   dismissed: number;
   all: number;
 };
 
 const TABS = [
   { id: 'pending',    label: 'Pendientes' },
-  { id: 'interested', label: 'Interesado' },
-  { id: 'applied',    label: 'Aplicado' },
-  { id: 'dismissed',  label: 'Descartado' },
-  { id: 'all',        label: 'Todo' },
+  { id: 'new',        label: 'Nuevas' },
+  { id: 'interested', label: 'Favoritas' },
+  { id: 'applied',    label: 'Aplicadas' },
+  { id: 'interview',  label: 'Entrevistas' },
+  { id: 'rejected',   label: 'Rechazadas' },
+  { id: 'dismissed',  label: 'Descartadas' },
+  { id: 'all',        label: 'Todas' },
 ] as const;
 
 export function FilterTabs({
   active,
   counts,
-  query,
-  lang,
-  branch,
+  params: current,
 }: {
   active: string;
   counts: Counts;
-  query: string;
-  lang: string;
-  branch: string | null;
+  /** The filters in use, kept when changing tab. */
+  params: string;
 }) {
   return (
     <nav className="flex flex-wrap gap-1 items-center">
       {TABS.map((tab) => {
         const isActive = active === tab.id;
         const count = counts[tab.id as keyof Counts];
-        const params = new URLSearchParams();
+        const params = new URLSearchParams(current);
         params.set('status', tab.id);
-        if (query) params.set('q', query);
-        if (lang) params.set('lang', lang);
-        if (branch) params.set('branch', branch);
 
         return (
           <Link

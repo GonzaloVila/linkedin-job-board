@@ -6,6 +6,8 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { SearchInput } from '@/components/SearchInput';
 import { LanguageGroupSelect } from '@/components/CountrySelect';
 import { BranchTabs } from '@/components/BranchTabs';
+import { ParamSelect } from '@/components/ParamSelect';
+import { loadCategoryOptions } from '@/lib/radarConfig';
 import { branchWhere, getBranchCounts, parseBranch } from '@/lib/branches';
 
 export const dynamic = 'force-dynamic';
@@ -21,10 +23,13 @@ type SearchParams = Promise<{
   lang?: string;
   page?: string;
   branch?: string;
+  order?: string;
+  min?: string;
+  cat?: string;
 }>;
 
 const VALID_STATUS = new Set([
-  'pending', 'interested', 'applied', 'dismissed', 'all',
+  'pending', 'new', 'interested', 'applied', 'interview', 'rejected', 'dismissed', 'all',
 ]);
 
 export default async function Page({
@@ -32,7 +37,7 @@ export default async function Page({
 }: {
   searchParams: SearchParams;
 }) {
-  const { status = 'pending', q = '', lang = '', page: pageParam = '1', branch = '' } =
+  const { status = 'pending', q = '', lang = '', page: pageParam = '1', branch = '', order = '', min = '', cat = '' } =
     await searchParams;
   const activeStatus = VALID_STATUS.has(status) ? status : 'pending';
   const query = q.trim();
@@ -44,10 +49,18 @@ export default async function Page({
   const activeBranch = branchCounts ? parseBranch(branch) : null;
   const inBranch = activeBranch ? branchWhere(activeBranch) : sql`TRUE`;
 
+  const byScore = order === 'score';
+  const minScore = ['40', '60', '75'].includes(min) ? Number(min) : 0;
+  const categories =
+    activeBranch && activeBranch !== 'none'
+      ? await loadCategoryOptions(activeBranch === 'it' ? 'IT' : 'GENERAL')
+      : [];
+  const activeCat = categories.some((c) => c.value === cat) ? cat : '';
+
   // Dynamic WHERE fragments
   const statusWhere =
     activeStatus === 'pending'
-      ? sql`status IN ('new', 'interested')`
+      ? sql`status IN ('new', 'reviewed', 'interested')`
       : activeStatus === 'all'
       ? sql`TRUE`
       : sql`status = ${activeStatus}`;
@@ -63,6 +76,11 @@ export default async function Page({
     ? sql`(title ILIKE ${'%' + query + '%'} OR company ILIKE ${'%' + query + '%'})`
     : sql`TRUE`;
 
+  const scoreWhere = minScore ? sql`match_score >= ${minScore}` : sql`TRUE`;
+  const catWhere = activeCat ? sql`category = ${activeCat}` : sql`TRUE`;
+  // Everything but the status, so each tab's number matches what it opens.
+  const filters = sql`${langWhere} AND ${inBranch} AND ${scoreWhere} AND ${catWhere}`;
+
   const [jobs, countsRows] = (await Promise.all([
     sql<Job[]>`
       SELECT external_id, title, company, location, url,
@@ -70,8 +88,9 @@ export default async function Page({
              analysis_json, match_score, match_reasoning, analyzed_at,
              description ${activeBranch ? sql`, branch, category` : sql``}
       FROM jobs_seen
-      WHERE ${statusWhere} AND ${langWhere} AND ${textWhere} AND ${inBranch}
+      WHERE ${statusWhere} AND ${textWhere} AND ${filters}
       ORDER BY
+        ${byScore ? sql`match_score DESC NULLS LAST,` : sql``}
         CASE WHEN title ~* '\y(junior|trainee|intern|pasante|pasantía|practicante|aprendiz|jr\.?|ssr)\y'
              THEN 0 ELSE 1 END,
         notified_at DESC
@@ -79,13 +98,16 @@ export default async function Page({
     `,
     sql`
       SELECT
-        COUNT(*) FILTER (WHERE status IN ('new', 'interested')) AS pending,
+        COUNT(*) FILTER (WHERE status IN ('new', 'reviewed', 'interested')) AS pending,
+        COUNT(*) FILTER (WHERE status = 'new')                  AS new,
+        COUNT(*) FILTER (WHERE status = 'interview')            AS interview,
+        COUNT(*) FILTER (WHERE status = 'rejected')             AS rejected,
         COUNT(*) FILTER (WHERE status = 'interested')           AS interested,
         COUNT(*) FILTER (WHERE status = 'applied')              AS applied,
         COUNT(*) FILTER (WHERE status = 'dismissed')            AS dismissed,
         COUNT(*)                                                AS all
       FROM jobs_seen
-      WHERE ${langWhere} AND ${inBranch}
+      WHERE ${filters}
     `,
   ])) as unknown as [Job[], Record<string, string>[]];
 
@@ -94,6 +116,9 @@ export default async function Page({
 
   const counts = {
     pending:    Number(countsRows[0]?.pending    ?? 0),
+    new:        Number(countsRows[0]?.new        ?? 0),
+    interview:  Number(countsRows[0]?.interview  ?? 0),
+    rejected:   Number(countsRows[0]?.rejected   ?? 0),
     interested: Number(countsRows[0]?.interested ?? 0),
     applied:    Number(countsRows[0]?.applied    ?? 0),
     dismissed:  Number(countsRows[0]?.dismissed  ?? 0),
@@ -105,6 +130,9 @@ export default async function Page({
   if (query) baseParams.set('q', query);
   if (activeLang) baseParams.set('lang', activeLang);
   if (activeBranch) baseParams.set('branch', activeBranch);
+  if (byScore) baseParams.set('order', 'score');
+  if (minScore) baseParams.set('min', String(minScore));
+  if (activeCat) baseParams.set('cat', activeCat);
 
   return (
     <main className="min-h-screen">
@@ -127,6 +155,10 @@ export default async function Page({
               {counts.all} JOBS · {counts.pending} PENDING · {counts.applied} APPLIED ·{' '}
               <Link href="/empresas" className="hover:text-[color:var(--color-amber)]">
                 EMPRESAS
+              </Link>{' '}
+              ·{' '}
+              <Link href="/config" className="hover:text-[color:var(--color-amber)]">
+                CONFIGURACIÓN
               </Link>{' '}
               ·{' '}
               <Link href="/perfil" className="hover:text-[color:var(--color-amber)]">
@@ -158,13 +190,7 @@ export default async function Page({
         {/* Filter row */}
         <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between mb-8">
           <Suspense fallback={null}>
-            <FilterTabs
-              active={activeStatus}
-              counts={counts}
-              query={query}
-              lang={activeLang}
-              branch={activeBranch}
-            />
+            <FilterTabs active={activeStatus} counts={counts} params={baseParams.toString()} />
           </Suspense>
           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
             <Suspense fallback={null}>
@@ -174,6 +200,36 @@ export default async function Page({
               <SearchInput initialQuery={query} />
             </Suspense>
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 -mt-5 mb-8">
+          <Suspense fallback={null}>
+            <ParamSelect
+              name="order"
+              label="Orden"
+              value={byScore ? 'score' : ''}
+              options={[{ value: '', label: 'Más nuevos primero' }, { value: 'score', label: 'Mejor puntaje primero' }]}
+            />
+            <ParamSelect
+              name="min"
+              label="Puntaje mínimo"
+              value={minScore ? String(minScore) : ''}
+              options={[
+                { value: '', label: 'Cualquier puntaje' },
+                { value: '40', label: '40 o más' },
+                { value: '60', label: '60 o más' },
+                { value: '75', label: '75 o más' },
+              ]}
+            />
+            {categories.length > 0 && (
+              <ParamSelect
+                name="cat"
+                label="Categoría"
+                value={activeCat}
+                options={[{ value: '', label: 'Todas las categorías' }, ...categories]}
+              />
+            )}
+          </Suspense>
         </div>
 
         {/* Job list */}

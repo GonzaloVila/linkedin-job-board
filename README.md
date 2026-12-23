@@ -6,7 +6,8 @@ You review the openings, open the original posting and apply yourself. The app n
 
 ## Features
 
-- Status tabs (pending, interested, applied, dismissed, all), language/country filter and search.
+- Status tabs (pending, new, favorite, applied, interview, rejected, dismissed, all), search, sorting by date or score, and filters by country/language, minimum score and category.
+- `/empresas` company directory and `/config` for LinkedIn searches and categories (nothing is deleted, only switched off).
 - One AI call per job lists its requirements and whether the profile meets each one; the 0–100 score is computed in `src/lib/evaluation.ts`, and is left empty when the posting doesn't say enough.
 - Editable private profile at `/perfil` (table `profile`, created by the bot's migrations). Until it is filled in, `src/lib/cv.md` and `CV_GENERAL` are used.
 - Cover letter and likely form answers, generated on request, to copy into the application.

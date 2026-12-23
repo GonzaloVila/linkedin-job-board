@@ -19,7 +19,7 @@ export const sql =
 
 if (process.env.NODE_ENV !== 'production') globalForDb.sql = sql;
 
-export type JobStatus = 'new' | 'interested' | 'applied' | 'dismissed';
+export type JobStatus = 'new' | 'reviewed' | 'interested' | 'applied' | 'interview' | 'rejected' | 'dismissed';
 
 export type ScreeningAnswer = { question: string; answer: string };
 

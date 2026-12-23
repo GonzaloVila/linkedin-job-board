@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { sql } from '@/lib/db';
-import { COMPANY_STATUS, isCompanyStatus } from '@/lib/companies';
+import { COMPANY_STATUS, isCompanyStatus, nameKey } from '@/lib/companies';
 import { AddCompanyForm, EditCompanyForm } from './CompanyForms';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +11,7 @@ type Company = {
   sector: string;
   zone: string;
   careers_url: string | null;
+  website: string | null;
   platform: string | null;
   status: string;
   note: string | null;
@@ -33,7 +34,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
   let companies: Company[];
   try {
     companies = await sql<Company[]>`
-      SELECT id, name, sector, zone, careers_url, platform, status, note, last_checked_at
+      SELECT id, name, sector, zone, website, careers_url, platform, status, note, last_checked_at
       FROM companies
       WHERE ${status ? sql`status = ${status}` : sql`TRUE`}
         AND ${zone ? sql`zone = ${zone}` : sql`TRUE`}
@@ -50,6 +51,15 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
         </p>
       </Shell>
     );
+  }
+
+  // Jobs are matched to a company by its name, ignoring case and punctuation.
+  const offers = new Map<string, number>();
+  for (const row of await sql<{ company: string; total: string }[]>`
+    SELECT company, COUNT(*) AS total FROM jobs_seen GROUP BY company
+  `) {
+    const key = nameKey(row.company);
+    offers.set(key, (offers.get(key) ?? 0) + Number(row.total));
   }
 
   const withLink = companies.filter((c) => c.careers_url).length;
@@ -111,11 +121,17 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
                 c.sector,
                 isCompanyStatus(c.status) ? COMPANY_STATUS[c.status] : c.status,
                 c.platform,
+                offers.has(nameKey(c.name)) && `${offers.get(nameKey(c.name))} oferta(s) encontradas`,
                 c.last_checked_at && `revisada ${c.last_checked_at.toLocaleDateString('es-AR', { timeZone: 'UTC' })}`,
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {c.website && /^https?:\/\//.test(c.website) && (
+              <a href={c.website} target="_blank" rel="noopener noreferrer" className={`${DIM} hover:underline`}>
+                sitio oficial ↗
+              </a>
+            )}
             {c.note && <p className="text-sm text-[color:var(--color-ink-muted)] mt-1">{c.note}</p>}
             <details className="mt-1">
               <summary className={`${DIM} cursor-pointer`}>editar</summary>
