@@ -20,6 +20,7 @@ const SOURCE_LABEL: Record<string, string> = {
   linkedin:   'LinkedIn',
   remoteok:   'Remote OK',
   getonboard: 'Get on Board',
+  manual:     'Agregada a mano',
 };
 
 const STATUS_COLOR: Record<JobStatus, string> = {

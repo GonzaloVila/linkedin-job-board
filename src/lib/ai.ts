@@ -32,7 +32,7 @@ const analysisTool: OpenAI.ChatCompletionTool = {
         required_skills: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Skills técnicas explícitamente requeridas',
+          description: 'Habilidades y requisitos explícitamente exigidos',
         },
         nice_to_have: {
           type: 'array',
@@ -108,7 +108,7 @@ export async function runAnalysis(job: JobInput): Promise<JobAnalysis> {
       {
         role: 'system',
         content:
-          'Sos un analizador experto de ofertas laborales tech. Extraé información estructurada ' +
+          'Sos un analizador experto de ofertas laborales. Extraé información estructurada ' +
           'inferiendo lo que puedas del título, empresa y ubicación. ' +
           'Solo marcá red_flags si hay algo genuinamente problemático (ej: años de experiencia absurdos para junior, stack imposible). ' +
           'Si no hay información suficiente para un campo, usá "unknown" o array vacío. ' +
@@ -168,7 +168,7 @@ export async function runMatch(
       {
         role: 'system',
         content:
-          'Sos un recruiter técnico senior evaluando el fit entre un candidato y una oferta. ' +
+          'Sos un recruiter senior evaluando el fit entre un candidato y una oferta. ' +
           'Sé honesto y preciso. Comparás habilidades requeridas contra las del CV. ' +
           'Score 0–100: 0 = sin relación, 100 = fit perfecto.',
       },
@@ -224,7 +224,7 @@ export async function runCoverLetter(
       {
         role: 'system',
         content:
-          `Sos un experto en búsqueda laboral tech. Escribís cartas de presentación en español, ` +
+          `Sos un experto en búsqueda laboral. Escribís cartas de presentación en español, ` +
           `tono ${toneDesc}. Adaptás la carta al puesto y al perfil del candidato. ` +
           `No inventés información que no está en el CV. Escribís directo al punto, sin fluff genérico.`,
       },

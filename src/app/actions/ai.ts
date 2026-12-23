@@ -24,10 +24,11 @@ async function findJob(jobId: string) {
       match_score: number | null;
       match_reasoning: string | null;
       analyzed_at: Date | null;
+      branch: string | null;
     }[]
   >`
     SELECT external_id, title, company, location, search_keyword, description,
-           analysis_json, match_score, match_reasoning, analyzed_at
+           analysis_json, match_score, match_reasoning, analyzed_at, branch
     FROM jobs_seen WHERE external_id = ${jobId}
   `;
   if (!job) throw new Error(`Job ${jobId} not found`);
@@ -44,7 +45,7 @@ export async function analyzeJob(jobId: string): Promise<AnalysisResult> {
     };
   }
 
-  const result = await analyzeAndSave(job, getCV());
+  const result = await analyzeAndSave(job, getCV(job.branch));
   revalidatePath('/');
   return result;
 }
@@ -55,11 +56,11 @@ export async function generateCoverLetter(
 ): Promise<string> {
   const job = await findJob(jobId);
   const analysis = job.analysis_json ?? (await runAnalysis(job));
-  return runCoverLetter(job, analysis, getCV(), opts);
+  return runCoverLetter(job, analysis, getCV(job.branch), opts);
 }
 
 export async function generateScreeningAnswers(jobId: string): Promise<ScreeningAnswer[]> {
   const job = await findJob(jobId);
   const analysis = job.analysis_json ?? (await runAnalysis(job));
-  return runScreeningAnswers(job, analysis, getCV());
+  return runScreeningAnswers(job, analysis, getCV(job.branch));
 }

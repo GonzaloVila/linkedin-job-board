@@ -34,9 +34,10 @@ export async function POST(request: Request) {
       location: string | null;
       search_keyword: string | null;
       description: string | null;
+      branch: string | null;
     }[]
   >`
-    SELECT external_id, title, company, location, search_keyword, description
+    SELECT external_id, title, company, location, search_keyword, description, branch
     FROM jobs_seen
     WHERE analyzed_at IS NULL
       AND status IN ('new', 'interested')
@@ -57,10 +58,9 @@ export async function POST(request: Request) {
   const result = { picked: pending.length, analyzed: 0, failed: 0, rateLimited: false };
   if (pending.length === 0) return NextResponse.json(result);
 
-  const cv = getCV();
   for (const job of pending) {
     try {
-      await analyzeAndSave(job, cv);
+      await analyzeAndSave(job, getCV(job.branch));
       result.analyzed++;
     } catch (err) {
       console.error('[process-new] analysis failed', job.external_id, err);
