@@ -8,10 +8,23 @@ import { sql } from '@/lib/db';
 import { requireSession } from '@/lib/requireSession';
 import { nameKey } from '@/lib/companies';
 import { buildSearch, isBranch, parseTerms } from '@/lib/radarInput';
+import { isSource } from '@/lib/runHealth';
 
 export type ConfigFormState = { ok: boolean; message: string } | null;
 
 const SAVED = { ok: true, message: 'Guardado. Se usa desde la próxima corrida.' };
+
+export async function toggleSource(form: FormData): Promise<void> {
+  await requireSession();
+  const source = String(form.get('source') ?? '');
+  if (!isSource(source)) return;
+  // No row means on, so the first click switches it off.
+  await sql`
+    INSERT INTO source_settings (source, enabled) VALUES (${source}, FALSE)
+    ON CONFLICT (source) DO UPDATE SET enabled = NOT source_settings.enabled
+  `;
+  revalidatePath('/config');
+}
 
 export async function toggleSearch(form: FormData): Promise<void> {
   await requireSession();

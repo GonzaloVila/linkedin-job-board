@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { loadCategoryRows, loadSearchRows } from '@/lib/radarConfig';
-import { toggleSearch } from './actions';
+import { loadRuns } from '@/lib/runs';
+import { SOURCES } from '@/lib/runHealth';
+import { toggleSearch, toggleSource } from './actions';
 import { AddCategoryForm, AddSearchForm, CategoryForm } from './ConfigForms';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +16,7 @@ const DIM = 'font-mono text-[11px] tracking-wider text-[color:var(--color-ink-di
 const BOX = 'border border-[color:var(--color-border)] rounded-sm px-4 py-3';
 
 export default async function ConfigPage() {
-  const [categories, searches] = await Promise.all([loadCategoryRows(), loadSearchRows()]);
+  const [categories, searches, history] = await Promise.all([loadCategoryRows(), loadSearchRows(), loadRuns(1)]);
 
   return (
     <main className="min-h-screen">
@@ -37,6 +39,28 @@ export default async function ConfigPage() {
           </p>
         ) : (
           <>
+            {history && (
+              <section className="mb-10">
+                <h2 className="text-lg mb-2">Fuentes</h2>
+                <ul className={`${BOX} flex flex-col gap-1`}>
+                  {Object.entries(SOURCES).map(([source, label]) => (
+                    <li key={source} className="flex items-center justify-between gap-3 text-sm">
+                      <span className={history.off.has(source) ? 'line-through text-[color:var(--color-ink-dim)]' : ''}>
+                        {label}
+                      </span>
+                      <form action={toggleSource}>
+                        <input type="hidden" name="source" value={source} />
+                        <button type="submit" className={`${DIM} hover:text-[color:var(--color-amber)]`}>
+                          {history.off.has(source) ? 'prender' : 'apagar'}
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/corridas" className={`${DIM} underline`}>VER HISTORIAL DE CORRIDAS</Link>
+              </section>
+            )}
+
             <h2 className="text-lg mb-2">Búsquedas en LinkedIn</h2>
             <p className={`${DIM} mb-3`}>MÁS BÚSQUEDAS ACTIVAS = CORRIDAS MÁS LARGAS Y MÁS BLOQUEOS DE LINKEDIN</p>
             {RADARS.map((radar) => {

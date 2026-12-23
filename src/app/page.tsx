@@ -8,6 +8,8 @@ import { LanguageGroupSelect } from '@/components/CountrySelect';
 import { BranchTabs } from '@/components/BranchTabs';
 import { ParamSelect } from '@/components/ParamSelect';
 import { loadCategoryOptions } from '@/lib/radarConfig';
+import { loadRuns } from '@/lib/runs';
+import { healthWarnings } from '@/lib/runHealth';
 import { branchWhere, getBranchCounts, parseBranch } from '@/lib/branches';
 
 export const dynamic = 'force-dynamic';
@@ -45,6 +47,8 @@ export default async function Page({
   const page = Math.max(1, parseInt(pageParam, 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
+  const history = await loadRuns(10);
+  const warnings = history ? healthWarnings(history.runs, Date.now(), history.off) : [];
   const branchCounts = await getBranchCounts();
   const activeBranch = branchCounts ? parseBranch(branch) : null;
   const inBranch = activeBranch ? branchWhere(activeBranch) : sql`TRUE`;
@@ -182,6 +186,12 @@ export default async function Page({
 
           <div className="hairline mt-8" />
         </header>
+
+        {warnings.length > 0 && (
+          <Link href="/corridas" className="block mb-6 text-sm" style={{ color: '#E07070' }}>
+            {warnings.map((w) => <p key={w}>⚠ {w}</p>)}
+          </Link>
+        )}
 
         {activeBranch && branchCounts && (
           <BranchTabs active={activeBranch} counts={branchCounts} />
