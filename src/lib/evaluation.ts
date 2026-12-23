@@ -4,7 +4,7 @@
  */
 import type { JobAnalysis, Requirement } from './db';
 
-const MET_VALUE = { si: 1, sin_datos: 0.4, no: 0 } as const;
+const MET_VALUE = { si: 1, parcial: 0.5, sin_datos: 0.4, no: 0 } as const;
 const WEIGHT = { obligatorio: 3, deseable: 1 } as const;
 
 type Raw = Record<string, unknown>;
@@ -26,7 +26,7 @@ export function normalizeAnalysis(raw: Raw): JobAnalysis {
     .map((r) => ({
       text: (r.text as string).trim(),
       kind: pick(r.kind, ['obligatorio', 'deseable'], 'obligatorio'),
-      met: pick(r.met, ['si', 'no', 'sin_datos'], 'sin_datos'),
+      met: pick(r.met, ['si', 'parcial', 'no', 'sin_datos'], 'sin_datos'),
     }))
     .filter((r, i, all) => r.text && all.findIndex((o) => o.text === r.text) === i);
   const years = Number(raw.experience_years_min);
@@ -79,9 +79,10 @@ export function scoreAnalysis(a: JobAnalysis): { score: number | null; reasoning
   }
 
   const must = requirements.filter((r) => r.kind === 'obligatorio');
+  const partial = must.filter((r) => r.met === 'parcial').length;
   const unknown = requirements.filter((r) => r.met === 'sin_datos').length;
   const parts = [
-    must.length ? `Cumplís ${must.filter((r) => r.met === 'si').length} de ${must.length} obligatorios` : 'Sin requisitos obligatorios',
+    must.length ? `Cumplís ${must.filter((r) => r.met === 'si').length} de ${must.length} obligatorios${partial ? ` (y ${partial} en parte)` : ''}` : 'Sin requisitos obligatorios',
     unknown ? `${unknown} sin datos en tu perfil` : null,
     ...notes,
   ];

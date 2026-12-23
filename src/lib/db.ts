@@ -26,7 +26,7 @@ export type ScreeningAnswer = { question: string; answer: string };
 export type Requirement = {
   text: string;
   kind: 'obligatorio' | 'deseable';
-  met: 'si' | 'no' | 'sin_datos';
+  met: 'si' | 'parcial' | 'no' | 'sin_datos';
 };
 
 /** A null score means there was not enough information. */

@@ -57,6 +57,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const MET = {
   si:        { mark: '✓', label: 'cumplís',   color: '#C9D9A3' },
+  parcial:   { mark: '~', label: 'en parte',  color: '#E8B17C' },
   no:        { mark: '✗', label: 'no cumplís', color: '#E07070' },
   sin_datos: { mark: '?', label: 'sin datos', color: '#E8B17C' },
 } as const;

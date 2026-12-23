@@ -13,6 +13,11 @@ test('mandatory requirements weigh more, and unknown is not a no', () => {
   });
 });
 
+test('a requirement met in part counts half', () => {
+  const a = normalizeAnalysis({ requirements: [req('Java y C#', 'parcial'), req('SQL', 'si')] });
+  assert.deepEqual(scoreAnalysis(a), { score: 75, reasoning: 'Cumplís 1 de 2 obligatorios (y 1 en parte).' });
+});
+
 test('senior roles and long experience cap the score', () => {
   const requirements = [req('SQL', 'si')];
   assert.equal(scoreAnalysis(normalizeAnalysis({ requirements, seniority: 'senior' })).score, 25);
