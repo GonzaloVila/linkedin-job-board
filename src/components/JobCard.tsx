@@ -20,6 +20,7 @@ const SOURCE_LABEL: Record<string, string> = {
   linkedin:   'LinkedIn',
   remoteok:   'Remote OK',
   getonboard: 'Get on Board',
+  portal:     'Web de la empresa',
   manual:     'Agregada a mano',
 };
 
