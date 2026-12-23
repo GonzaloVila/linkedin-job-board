@@ -125,6 +125,10 @@ export default async function Page({
             </h1>
             <div className="font-mono text-[11px] text-[color:var(--color-ink-dim)] tracking-wider tabular-nums">
               {counts.all} JOBS · {counts.pending} PENDING · {counts.applied} APPLIED ·{' '}
+              <Link href="/empresas" className="hover:text-[color:var(--color-amber)]">
+                EMPRESAS
+              </Link>{' '}
+              ·{' '}
               <Link href="/agregar" className="hover:text-[color:var(--color-amber)]">
                 AGREGAR OFERTA +
               </Link>{' '}
