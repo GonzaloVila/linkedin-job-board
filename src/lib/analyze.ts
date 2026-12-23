@@ -1,9 +1,10 @@
-import { sql, type JobAnalysis } from './db';
-import { runAnalysis, runMatch } from './ai';
+import { sql, type JobAnalysis, type Match } from './db';
+import { runAnalysis } from './ai';
+import { normalizeAnalysis, scoreAnalysis } from './evaluation';
 
 export type AnalysisResult = {
   analysis: JobAnalysis;
-  match: { score: number; reasoning: string };
+  match: Match;
 };
 
 type AnalyzableJob = {
@@ -16,9 +17,18 @@ type AnalyzableJob = {
 };
 
 /** Shared by the dashboard button and the bot webhook, so both use the description. */
-export async function analyzeAndSave(job: AnalyzableJob, cv: string): Promise<AnalysisResult> {
-  const analysis = await runAnalysis(job);
-  const match = await runMatch(analysis, cv);
+export async function analyzeAndSave(job: AnalyzableJob, candidate: string): Promise<AnalysisResult> {
+  // Without the posting's text there is nothing to compare. Nothing is saved,
+  // so the job is evaluated once the description arrives.
+  if (!job.description?.trim()) {
+    return {
+      analysis: normalizeAnalysis({}),
+      match: { score: null, reasoning: 'Información insuficiente: todavía no tengo la descripción del aviso.' },
+    };
+  }
+
+  const analysis = await runAnalysis(job, candidate);
+  const match = scoreAnalysis(analysis);
 
   await sql`
     UPDATE jobs_seen SET

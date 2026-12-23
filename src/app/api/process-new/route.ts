@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { analyzeAndSave } from '@/lib/analyze';
-import { getCV } from '@/lib/cv';
+import { candidateText } from '@/lib/profile';
 
 export const maxDuration = 60;
 
 // Groq's free tier caps output tokens per minute at about 1000 on this
-// account; analysis + match request ~380, so two jobs fit in one call.
+// account; each job requests 500, so two jobs fit in one call.
 const BATCH_SIZE = 2;
 
 /**
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  // Waits for the description (up to 6 h). Newest first, alternating Argentina
+  // Only jobs whose description arrived. Newest first, alternating Argentina
   // and the rest, so neither queue can take every slot.
   // Jobs whose answer couldn't be processed carry an 'analysis:' error and are
   // skipped, so one bad posting never blocks the queue.
@@ -49,7 +49,8 @@ export async function POST(request: Request) {
         OR (submission_error LIKE 'analysis: 400 Failed to call a function%'
             AND submission_error NOT LIKE '%| v2 answer:%')
       )
-      AND (enrichment_status <> 'pending' OR notified_at < NOW() - INTERVAL '6 hours')
+      -- Without the posting's text there is nothing to compare.
+      AND COALESCE(description, '') <> ''
     ORDER BY
       ROW_NUMBER() OVER (
         PARTITION BY COALESCE(location ILIKE '%argentina%', FALSE)
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
 
   for (const job of pending) {
     try {
-      await analyzeAndSave(job, getCV(job.branch));
+      await analyzeAndSave(job, await candidateText(job.branch));
       result.analyzed++;
     } catch (err) {
       console.error('[process-new] analysis failed', job.external_id, err);

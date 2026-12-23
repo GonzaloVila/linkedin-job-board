@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { setJobBranch, updateJobStatus } from '@/app/actions';
 import { analyzeJob } from '@/app/actions/ai';
-import type { Job, JobStatus, JobAnalysis } from '@/lib/db';
+import type { Job, JobStatus, JobAnalysis, Match } from '@/lib/db';
 import { JobAnalysisPanel } from './JobAnalysisPanel';
 import { CoverLetterModal } from './CoverLetterModal';
 
@@ -44,7 +44,8 @@ function formatDate(date: Date | string | null): string {
   return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
 }
 
-function scoreColor(score: number): string {
+function scoreColor(score: number | null): string {
+  if (score === null) return 'var(--color-ink-dim)';
   if (score >= 70) return '#C9D9A3';
   if (score >= 40) return '#E8B17C';
   return '#E07070';
@@ -52,7 +53,7 @@ function scoreColor(score: number): string {
 
 type AnalysisState = {
   analysis: JobAnalysis;
-  match: { score: number; reasoning: string };
+  match: Match;
 };
 
 export function JobCard({ job }: { job: Job }) {
@@ -60,7 +61,7 @@ export function JobCard({ job }: { job: Job }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisState | null>(
     job.analyzed_at && job.analysis_json
-      ? { analysis: job.analysis_json, match: { score: job.match_score!, reasoning: job.match_reasoning! } }
+      ? { analysis: job.analysis_json, match: { score: job.match_score, reasoning: job.match_reasoning ?? '' } }
       : null,
   );
   const [showPanel, setShowPanel] = useState(false);
@@ -75,11 +76,11 @@ export function JobCard({ job }: { job: Job }) {
     });
   };
 
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (again = false) => {
     setAnalyzeError(null);
     setAnalyzing(true);
     try {
-      const result = await analyzeJob(job.external_id);
+      const result = await analyzeJob(job.external_id, again);
       setAnalysisData(result);
       setShowPanel(true);
     } catch (e) {
@@ -132,11 +133,10 @@ export function JobCard({ job }: { job: Job }) {
                   className="font-mono text-[10px] tracking-wider px-1.5 py-0.5 rounded-sm"
                   style={{
                     color: scoreColor(analysisData.match.score),
-                    border: `1px solid ${scoreColor(analysisData.match.score)}40`,
-                    background: `${scoreColor(analysisData.match.score)}14`,
+                    border: '1px solid currentColor',
                   }}
                 >
-                  {analysisData.match.score}% match
+                  {analysisData.match.score === null ? 'sin info' : `${analysisData.match.score}% match`}
                 </span>
               )}
             </div>
@@ -205,7 +205,7 @@ export function JobCard({ job }: { job: Job }) {
           {!isAnalyzed ? (
             <button
               type="button"
-              onClick={handleAnalyze}
+              onClick={() => handleAnalyze()}
               disabled={analyzing}
               className="px-2.5 py-1 rounded-sm text-xs font-mono border transition-colors"
               style={
@@ -259,7 +259,13 @@ export function JobCard({ job }: { job: Job }) {
 
         {/* Analysis panel (collapsible) */}
         {isAnalyzed && showPanel && (
-          <JobAnalysisPanel analysis={analysisData.analysis} match={analysisData.match} />
+          <JobAnalysisPanel
+            analysis={analysisData.analysis}
+            match={analysisData.match}
+            branch={job.branch}
+            busy={analyzing}
+            onRepeat={() => handleAnalyze(true)}
+          />
         )}
       </article>
 

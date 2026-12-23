@@ -5,7 +5,7 @@ import { sql } from '@/lib/db';
 import type { JobAnalysis, ScreeningAnswer } from '@/lib/db';
 import { runAnalysis, runCoverLetter, runScreeningAnswers } from '@/lib/ai';
 import { analyzeAndSave, type AnalysisResult } from '@/lib/analyze';
-import { getCV } from '@/lib/cv';
+import { candidateText } from '@/lib/profile';
 import { requireSession } from '@/lib/requireSession';
 
 async function findJob(jobId: string) {
@@ -35,17 +35,17 @@ async function findJob(jobId: string) {
   return job;
 }
 
-export async function analyzeJob(jobId: string): Promise<AnalysisResult> {
+export async function analyzeJob(jobId: string, again = false): Promise<AnalysisResult> {
   const job = await findJob(jobId);
 
-  if (job.analyzed_at && job.analysis_json) {
+  if (!again && job.analyzed_at && job.analysis_json) {
     return {
       analysis: job.analysis_json,
-      match: { score: job.match_score!, reasoning: job.match_reasoning! },
+      match: { score: job.match_score, reasoning: job.match_reasoning ?? '' },
     };
   }
 
-  const result = await analyzeAndSave(job, getCV(job.branch));
+  const result = await analyzeAndSave(job, await candidateText(job.branch));
   revalidatePath('/');
   return result;
 }
@@ -55,12 +55,14 @@ export async function generateCoverLetter(
   opts?: { tone?: 'formal' | 'cercano'; feedback?: string },
 ): Promise<string> {
   const job = await findJob(jobId);
-  const analysis = job.analysis_json ?? (await runAnalysis(job));
-  return runCoverLetter(job, analysis, getCV(job.branch), opts);
+  const candidate = await candidateText(job.branch);
+  const analysis = job.analysis_json ?? (await runAnalysis(job, candidate));
+  return runCoverLetter(job, analysis, candidate, opts);
 }
 
 export async function generateScreeningAnswers(jobId: string): Promise<ScreeningAnswer[]> {
   const job = await findJob(jobId);
-  const analysis = job.analysis_json ?? (await runAnalysis(job));
-  return runScreeningAnswers(job, analysis, getCV(job.branch));
+  const candidate = await candidateText(job.branch);
+  const analysis = job.analysis_json ?? (await runAnalysis(job, candidate));
+  return runScreeningAnswers(job, analysis, candidate);
 }

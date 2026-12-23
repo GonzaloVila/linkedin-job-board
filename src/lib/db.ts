@@ -23,7 +23,21 @@ export type JobStatus = 'new' | 'interested' | 'applied' | 'dismissed';
 
 export type ScreeningAnswer = { question: string; answer: string };
 
+export type Requirement = {
+  text: string;
+  kind: 'obligatorio' | 'deseable';
+  met: 'si' | 'no' | 'sin_datos';
+};
+
+/** A null score means there was not enough information. */
+export type Match = { score: number | null; reasoning: string };
+
 export type JobAnalysis = {
+  // Missing in analyses made before the single-call evaluation.
+  requirements?: Requirement[];
+  apply_reasons?: string[];
+  discard_reasons?: string[];
+  experience_years_min?: number | null;
   required_skills: string[];
   nice_to_have: string[];
   seniority: 'junior' | 'ssr' | 'senior' | 'lead' | 'unknown';

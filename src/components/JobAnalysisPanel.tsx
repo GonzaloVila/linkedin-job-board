@@ -1,4 +1,4 @@
-import type { JobAnalysis } from '@/lib/db';
+import type { JobAnalysis, Match } from '@/lib/db';
 
 const MODALITY_LABEL: Record<string, string> = {
   remote: 'Remoto',
@@ -22,7 +22,8 @@ const LANG_LABEL: Record<string, string> = {
   unknown: '—',
 };
 
-function scoreColor(score: number): string {
+function scoreColor(score: number | null): string {
+  if (score === null) return 'var(--color-ink-dim)';
   if (score >= 70) return '#C9D9A3'; // --color-interested (green)
   if (score >= 40) return '#E8B17C'; // --color-amber
   return '#E07070';                  // warm red — not in theme but fits the palette
@@ -54,13 +55,32 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const MET = {
+  si:        { mark: '✓', label: 'cumplís',   color: '#C9D9A3' },
+  no:        { mark: '✗', label: 'no cumplís', color: '#E07070' },
+  sin_datos: { mark: '?', label: 'sin datos', color: '#E8B17C' },
+} as const;
+
+function Lines({ items, color }: { items: string[]; color: string }) {
+  return (
+    <ul className="flex flex-col gap-1 text-sm list-disc pl-4" style={{ color }}>
+      {items.map((item) => <li key={item}>{item}</li>)}
+    </ul>
+  );
+}
+
 type Props = {
   analysis: JobAnalysis;
-  match: { score: number; reasoning: string };
+  match: Match;
+  branch?: 'IT' | 'GENERAL' | null;
+  busy: boolean;
+  onRepeat: () => void;
 };
 
-export function JobAnalysisPanel({ analysis, match }: Props) {
+export function JobAnalysisPanel({ analysis, match, branch, busy, onRepeat }: Props) {
   const color = scoreColor(match.score);
+  // Older analyses have skill lists instead of checked requirements.
+  const requirements = analysis.requirements;
 
   return (
     <div
@@ -71,7 +91,7 @@ export function JobAnalysisPanel({ analysis, match }: Props) {
       <div className="flex items-start gap-4 flex-wrap">
         <div className="flex flex-col items-center shrink-0">
           <span className="font-mono text-3xl font-light tabular-nums" style={{ color }}>
-            {match.score}
+            {match.score ?? '—'}
           </span>
           <span className="font-mono text-[9px] tracking-widest" style={{ color: 'var(--color-ink-dim)' }}>
             MATCH
@@ -111,7 +131,37 @@ export function JobAnalysisPanel({ analysis, match }: Props) {
         )}
       </div>
 
-      {(analysis.required_skills ?? []).length > 0 && (
+      {requirements && requirements.length > 0 && (
+        <Section title="REQUISITOS">
+          <ul className="flex flex-col gap-1">
+            {requirements.map((r) => (
+              <li key={r.text} className="flex items-baseline gap-2 text-sm">
+                <span className="font-mono w-3 shrink-0" style={{ color: MET[r.met].color }} aria-hidden>
+                  {MET[r.met].mark}
+                </span>
+                <span style={{ color: 'var(--color-ink)' }}>{r.text}</span>
+                <span className="font-mono text-[10px]" style={{ color: 'var(--color-ink-dim)' }}>
+                  {r.kind} · {MET[r.met].label}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {(analysis.apply_reasons ?? []).length > 0 && (
+        <Section title="PARA APLICAR">
+          <Lines items={analysis.apply_reasons!} color="#C9D9A3" />
+        </Section>
+      )}
+
+      {(analysis.discard_reasons ?? []).length > 0 && (
+        <Section title="PARA DESCARTAR">
+          <Lines items={analysis.discard_reasons!} color="#E07070" />
+        </Section>
+      )}
+
+      {!requirements && (analysis.required_skills ?? []).length > 0 && (
         <Section title="SKILLS REQUERIDAS">
           <div className="flex flex-wrap gap-1.5">
             {analysis.required_skills.map((s) => <Pill key={s} label={s} />)}
@@ -119,15 +169,7 @@ export function JobAnalysisPanel({ analysis, match }: Props) {
         </Section>
       )}
 
-      {(analysis.stack ?? []).length > 0 && (
-        <Section title="STACK">
-          <div className="flex flex-wrap gap-1.5">
-            {analysis.stack.map((s) => <Pill key={s} label={s} />)}
-          </div>
-        </Section>
-      )}
-
-      {(analysis.nice_to_have ?? []).length > 0 && (
+      {!requirements && (analysis.nice_to_have ?? []).length > 0 && (
         <Section title="NICE TO HAVE">
           <div className="flex flex-wrap gap-1.5">
             {analysis.nice_to_have.map((s) => <Pill key={s} label={s} />)}
@@ -135,17 +177,21 @@ export function JobAnalysisPanel({ analysis, match }: Props) {
         </Section>
       )}
 
-      {(analysis.red_flags ?? []).length > 0 && (
-        <Section title="RED FLAGS">
-          <div className="flex flex-col gap-1">
-            {analysis.red_flags.map((f) => (
-              <span key={f} className="font-mono text-[11px]" style={{ color: '#E07070' }}>
-                ⚠ {f}
-              </span>
-            ))}
-          </div>
-        </Section>
-      )}
+      <div className="flex items-center justify-between gap-3 flex-wrap font-mono text-[11px]">
+        {branch ? (
+          <span style={{ color: 'var(--color-ink-muted)' }}>
+            CV para mandar: {branch === 'GENERAL' ? 'general' : 'IT'}
+          </span>
+        ) : <span />}
+        <button
+          type="button"
+          onClick={onRepeat}
+          disabled={busy}
+          className="text-[color:var(--color-ink-dim)] hover:text-[color:var(--color-ink)]"
+        >
+          {busy ? 'evaluando…' : '↻ volver a evaluar'}
+        </button>
+      </div>
     </div>
   );
 }

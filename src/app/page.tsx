@@ -129,6 +129,10 @@ export default async function Page({
                 EMPRESAS
               </Link>{' '}
               ·{' '}
+              <Link href="/perfil" className="hover:text-[color:var(--color-amber)]">
+                PERFIL
+              </Link>{' '}
+              ·{' '}
               <Link href="/agregar" className="hover:text-[color:var(--color-amber)]">
                 AGREGAR OFERTA +
               </Link>{' '}

@@ -7,7 +7,8 @@ You review the openings, open the original posting and apply yourself. The app n
 ## Features
 
 - Status tabs (pending, interested, applied, dismissed, all), language/country filter and search.
-- AI analysis and 0–100 match score against `src/lib/cv.md`.
+- One AI call per job lists its requirements and whether the profile meets each one; the 0–100 score is computed in `src/lib/evaluation.ts`, and is left empty when the posting doesn't say enough.
+- Editable private profile at `/perfil` (table `profile`, created by the bot's migrations). Until it is filled in, `src/lib/cv.md` and `CV_GENERAL` are used.
 - Cover letter and likely form answers, generated on request, to copy into the application.
 - CV download (`public/resume.pdf`).
 - Single-password login.

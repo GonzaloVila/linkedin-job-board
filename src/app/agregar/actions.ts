@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { sql } from '@/lib/db';
 import { analyzeAndSave } from '@/lib/analyze';
-import { getCV } from '@/lib/cv';
+import { candidateText } from '@/lib/profile';
 import { requireSession } from '@/lib/requireSession';
 import { parseManualJob } from '@/lib/manualJob';
 
@@ -33,9 +33,9 @@ export async function addManualJob(_previous: AddState, form: FormData): Promise
   try {
     const { match } = await analyzeAndSave(
       { external_id: externalId, ...job, search_keyword: null },
-      getCV(job.branch),
+      await candidateText(job.branch),
     );
-    return { ok: true, message: `Guardada. Match: ${match.score}%.` };
+    return { ok: true, message: match.score === null ? `Guardada. ${match.reasoning}` : `Guardada. Match: ${match.score}%.` };
   } catch (err) {
     console.error('[agregar] analysis failed', externalId, err);
     return { ok: true, message: 'Guardada. El análisis quedó pendiente.' };
