@@ -44,9 +44,10 @@ export async function POST(request: Request) {
       AND (
         COALESCE(submission_error, '') NOT LIKE 'analysis:%'
         OR submission_error ~ '^analysis: (401|403|404) '
-        -- Cut-off answers stored before reasoning was turned off: one more try.
-        -- A new failure ends with the model's answer, so it won't match again.
-        OR submission_error ~ '^analysis: 400 Failed to call a function.*for more details\\.$'
+        -- Answers cut off by the old token limit: one more try. New failures
+        -- are stored with 'v2' and don't match again.
+        OR (submission_error LIKE 'analysis: 400 Failed to call a function%'
+            AND submission_error NOT LIKE '%| v2 answer:%')
       )
       AND (enrichment_status <> 'pending' OR notified_at < NOW() - INTERVAL '6 hours')
     ORDER BY
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
         const generation = (err as { error?: { failed_generation?: string } }).error?.failed_generation;
         const message =
           `analysis: ${err instanceof Error ? err.message : String(err)}` +
-          ` | answer: ${generation?.slice(-200) ?? 'none'}`;
+          ` | v2 answer: ${generation?.slice(-200) ?? 'none'}`;
         await sql`UPDATE jobs_seen SET submission_error = ${message} WHERE external_id = ${job.external_id}`;
       }
     }

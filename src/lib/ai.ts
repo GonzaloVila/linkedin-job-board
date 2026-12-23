@@ -108,7 +108,7 @@ export async function runAnalysis(job: JobInput): Promise<JobAnalysis> {
   const response = await client.chat.completions.create({
     model: MODEL,
     reasoning_effort: REASONING_EFFORT,
-    max_tokens: 280,
+    max_tokens: 380,
     messages: [
       {
         role: 'system',
@@ -117,7 +117,10 @@ export async function runAnalysis(job: JobInput): Promise<JobAnalysis> {
           'inferiendo lo que puedas del título, empresa y ubicación. ' +
           'Solo marcá red_flags si hay algo genuinamente problemático (ej: años de experiencia absurdos para junior, stack imposible). ' +
           'Si no hay información suficiente para un campo, usá "unknown" o array vacío. ' +
-          'Para location y salary_mentioned, usá string vacío si no hay información.',
+          'Para location y salary_mentioned, usá string vacío si no hay información. ' +
+          // A longer answer is cut off and the whole tool call is rejected.
+          'Sé muy breve: en required_skills, nice_to_have y stack poné como máximo 6 ítems de 1 a 4 palabras; ' +
+          'en red_flags como máximo 2, de menos de 10 palabras cada una.',
       },
       { role: 'user', content: `Analizá esta oferta:\n\n${lines}` },
     ],
@@ -154,7 +157,7 @@ const matchTool: OpenAI.ChatCompletionTool = {
         },
         reasoning: {
           type: 'string',
-          description: 'Máx 3 oraciones: fortalezas principales y gaps concretos del candidato',
+          description: 'Máx 2 oraciones cortas (40 palabras en total): fortalezas y gaps concretos del candidato',
         },
       },
       required: ['score', 'reasoning'],
@@ -169,7 +172,7 @@ export async function runMatch(
   const response = await client.chat.completions.create({
     model: MODEL,
     reasoning_effort: REASONING_EFFORT,
-    max_tokens: 100,
+    max_tokens: 120,
     messages: [
       {
         role: 'system',
